@@ -1,0 +1,11 @@
+[Plymouth Theme]
+Name=LEENIUM
+Description=LEENIUM splash screen.
+ModuleName=script
+
+[script]
+ImageDir=@THEME_DIR@
+ScriptFile=@THEME_DIR@/leenium.script
+ConsoleLogBackgroundColor=0x0b1113
+MonospaceFont=Cantarell 11
+Font=Cantarell 11
