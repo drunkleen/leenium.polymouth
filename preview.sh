@@ -25,8 +25,11 @@ bullet="$THEME_DIR/bullet.png"
 tick_p="$THEME_DIR/arc_tick_primary.png"
 tick_s="$THEME_DIR/arc_tick_secondary.png"
 
-logo_w=$(magick identify -format '%w' "$logo")
-logo_h=$(magick identify -format '%h' "$logo")
+# Match the theme script: logo is 35% of screen width, aspect preserved.
+logo_orig_w=$(magick identify -format '%w' "$logo")
+logo_orig_h=$(magick identify -format '%h' "$logo")
+logo_w=$(( W * 35 / 100 ))
+logo_h=$(( logo_orig_h * logo_w / logo_orig_w ))
 entry_w=$(magick identify -format '%w' "$entry")
 entry_h=$(magick identify -format '%h' "$entry")
 
@@ -72,7 +75,7 @@ for i in 0 1 2 3; do
 done
 
 magick -size ${W}x${H} "xc:$BG" \
-  "$logo" -geometry "+${logo_x}+${logo_y}" -composite \
+  "(" "$logo" "-resize" "${logo_w}x${logo_h}" ")" -geometry "+${logo_x}+${logo_y}" -composite \
   "$entry" -geometry "+${entry_x}+${entry_y}" -composite \
   "(" "$lock" "-resize" "${lock_w}x${lock_h}" ")" -geometry "+${lock_x}+${lock_y}" -composite \
   "${tick_args[@]}" \
