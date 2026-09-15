@@ -25,13 +25,14 @@ bullet="$THEME_DIR/bullet.png"
 tick_p="$THEME_DIR/arc_tick_primary.png"
 tick_s="$THEME_DIR/arc_tick_secondary.png"
 
-# Match the theme script: logo is 35% of screen width, aspect preserved.
-logo_orig_w=$(magick identify -format '%w' "$logo")
-logo_orig_h=$(magick identify -format '%h' "$logo")
-logo_w=$(( W * 35 / 100 ))
-logo_h=$(( logo_orig_h * logo_w / logo_orig_w ))
 entry_w=$(magick identify -format '%w' "$entry")
 entry_h=$(magick identify -format '%h' "$entry")
+
+# Match the theme script: logo width equals the password entry width, aspect preserved.
+logo_orig_w=$(magick identify -format '%w' "$logo")
+logo_orig_h=$(magick identify -format '%h' "$logo")
+logo_w=$entry_w
+logo_h=$(( logo_orig_h * logo_w / logo_orig_w ))
 
 logo_x=$(( (W - logo_w) / 2 ))
 logo_y=$(( (H - logo_h) / 2 ))
