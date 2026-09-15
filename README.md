@@ -1,6 +1,9 @@
-[![Leenium logo](https://raw.githubusercontent.com/drunkleen/leenium.webpage/refs/heads/master/assets/LEENIUM.png)](https://raw.githubusercontent.com/drunkleen/leenium.webpage/refs/heads/master/assets/LEENIUM.png)
+<div align="center">
 
-A Plymouth boot splash built from the shared [Leenium palette](https://github.com/drunkleen/leenium.omarchy): the LEENIUM logo over a deep slate background with a minimal teal "Arc Pulse" spinner.
+<img src="https://raw.githubusercontent.com/drunkleen/leenium.webpage/refs/heads/master/assets/LEENIUM.png" width="250" alt="Leenium logo" />
+
+
+A [Plymouth](https://gitlab.freedesktop.org/plymouth/plymouth) boot splash built from the shared [Leenium palette](https://github.com/drunkleen/leenium.omarchy): the LEENIUM logo over a deep slate background with a minimal teal "Arc Pulse" spinner.
 
 Hosted under `github.com/drunkleen/leenium.polymouth`.
 
