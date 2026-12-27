@@ -24,7 +24,7 @@ download() (
     -o "$tmp/source.tar.gz"
   mkdir "$tmp/src"
   tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp/src"
-  [[ -f $tmp/src/omarchy/LeeniumSpinner.qml ]] || die "Incomplete or outdated archive."
+  [[ -f $tmp/src/omarchy/LeeniumSpinner.qml && -f $tmp/src/omarchy/limine.py ]] || die "Incomplete or outdated archive."
   bash "$tmp/src/install.sh" "$@"
 )
 
@@ -78,15 +78,67 @@ install_plymouth() {
   run "${rebuild[@]}"
 }
 
+install_omarchy() (
+  command -v omarchy-update-boot-splash >/dev/null || die "Missing Omarchy rebuild tool."
+  # Test the hook in a subshell so its temporary BUILDROOT never reaches mkinitcpio.
+  if (( !uninstall )); then
+    (
+      # Exercise the same transformation against the installed UI before installing.
+      BUILDROOT=$(mktemp -d)
+      trap 'rm -rf -- "$BUILDROOT"' EXIT
+      ui=$BUILDROOT/usr/lib/omarchy-splash/ui
+      mkdir -p "$ui"
+      cp /usr/share/omarchy/default/splash/ui/Splash.qml "$ui/"
+      cp theme/unlock.png "$BUILDROOT/leenium.png"
+      cp omarchy/LeeniumSpinner.qml "$BUILDROOT/"
+      # shellcheck disable=SC1091
+      source omarchy/leenium-splash
+      # Called by the sourced mkinitcpio hook.
+      # shellcheck disable=SC2329
+      warning() { echo "$*" >&2; }
+      leenium_render "$ui" "$BUILDROOT"
+      grep -q 'LeeniumSpinner {' "$ui/Splash.qml"
+    )
+    echo "Verified Omarchy splash layout."
+  fi
+  local standalone=0
+  if [[ ! -x /boot/EFI && $EUID != 0 ]]; then
+    echo "Boot partition inaccessible. Signed Limine checks require a root run."
+  elif [[ -d /boot/EFI/LeeniumLimine ]]; then
+    standalone=1
+    have python3 || die "Standalone Limine requires Python 3.11+."
+    # Repair a stale entry before Omarchy rotates its previous image out.
+    if (( dry )); then
+      python3 -I omarchy/limine.py --check
+    else
+      python3 -I omarchy/limine.py --sync
+    fi
+  fi
+  if (( dry )); then echo "[dry-run] Would update splash hook and rebuild boot images."; exit 0; fi
+  if (( uninstall )); then
+    rm -f /etc/mkinitcpio.conf.d/zz-leenium.conf /etc/initcpio/install/leenium-splash \
+      /etc/initcpio/leenium/{leenium.png,LeeniumSpinner.qml}
+  else
+    install -Dm644 theme/unlock.png /etc/initcpio/leenium/leenium.png
+    install -m644 omarchy/LeeniumSpinner.qml /etc/initcpio/leenium/
+    install -Dm644 omarchy/leenium-splash /etc/initcpio/install/leenium-splash
+    install -Dm644 omarchy/zz-leenium.conf /etc/mkinitcpio.conf.d/zz-leenium.conf
+  fi
+  omarchy-update-boot-splash
+  if (( standalone )); then python3 -I omarchy/limine.py --sync; fi
+  echo "Omarchy splash updated."
+)
+
 main() {
-  local dry=0 dest=/usr/share/plymouth/themes/leenium hooks script=${BASH_SOURCE[0]:-}
+  local dry=0 uninstall=0 dest=/usr/share/plymouth/themes/leenium hooks script=${BASH_SOURCE[0]:-}
   local -a args=("$@")
   while (( $# )); do
     case $1 in
+      --uninstall) uninstall=1 ;;
       --dry-run) dry=1 ;;
       --dest-dir) shift; dest=${1:-} ;;
       --dest-dir=*) dest=${1#*=} ;;
-      -h|--help) echo "Usage: install.sh [--dry-run] [--dest-dir /path/to/leenium]"; return ;;
+      -h|--help) echo "Usage: install.sh [--dry-run] [--uninstall (Omarchy only)] [--dest-dir /path/to/leenium]"; return ;;
       *) die "Unknown option: $1" ;;
     esac
     shift
@@ -107,10 +159,11 @@ main() {
     if [[ $hooks == *" omarchy-splash "* ]]; then
       [[ $dest == /usr/share/plymouth/themes/leenium ]] || die "--dest-dir applies only to classic Plymouth."
       echo "Detected Omarchy QuickShell splash."
-      if (( dry )); then bash ./install-omarchy.sh --dry-run; else bash ./install-omarchy.sh; fi
+      install_omarchy
       return
     fi
   fi
+  (( !uninstall )) || die "--uninstall requires Omarchy QuickShell."
   install_plymouth
   if (( !dry )); then echo "Leenium installed. Reboot to see the splash."; fi
 }

@@ -65,7 +65,27 @@ On Omarchy the installer adds a mkinitcpio hook after `omarchy-splash`.
 It edits only the boot image copy of Splash.qml. If a later rebuild encounters
 an unrecognized layout, the hook warns and keeps the stock UI.
 
-Restore the stock QuickShell boot screen from a checkout with `sudo ./install-omarchy.sh --uninstall`.
+Run the same installer again to update. Restore the stock QuickShell boot screen
+with `./install.sh --uninstall` or pass `--uninstall` to the piped installer with
+`bash -s -- --uninstall`.
+
+### Standalone Leenium Limine
+
+When `/boot/EFI/LeeniumLimine` is present on an Omarchy QuickShell system,
+the installer checks the signed menu against the Omarchy boot store before
+and after rebuilding. It updates the existing `//Omarchy` kernel and initramfs
+paths and hashes, enrolls the menu digest and signs the EFI loader with the
+local sbctl key. It preserves snapshots, Windows entries and firmware order.
+Backups of changed files go to `/var/tmp/leenium-limine-*`. Keep power connected
+during the update. The two EFI files cannot be replaced atomically as a pair.
+
+This supports same-kernel splash updates with Omarchy Type 1 boot entries.
+It requires Python 3.11+, sbsigntools, the sbctl db key pair and either the
+Limine CLI or bsdtar with the verified cached Arch Limine 12.11.3-1 package.
+A kernel change requires a separate bootloader update. A non-root dry run may
+skip the protected boot partition. Use `sudo ./install.sh --dry-run` from a
+checkout to check the signed menu. This installer runs on demand and does
+not monitor unrelated system updates.
 
 ## Color Palette
 
