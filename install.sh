@@ -1,144 +1,118 @@
 #!/usr/bin/env bash
-# Installs the Leenium Plymouth boot theme on a generic Linux system
-# (Arch, Debian/Ubuntu, Fedora/RHEL, openSUSE, ...).
-#
-# Usage:
-#   sudo ./install.sh [--dry-run] [--dest-dir /usr/share/plymouth/themes/leenium] [--help]
-#
-# Detects the distro and initramfs tooling, installs the theme payload, sets it
-# as the Plymouth default, and regenerates the initramfs.
+# Run from a checkout or pipe the raw file to bash.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-# ── Leenium palette (true-color) ─────────────────────────────────────────────
-C_ACCENT='\033[38;2;51;184;168m'    # #33b8a8
-C_BRIGHT='\033[38;2;89;214;197m'    # #59d6c5
-C_TEXT='\033[38;2;216;227;224m'     # #d8e3e0
-C_MUTED='\033[38;2;113;134;136m'    # #718688
-C_WARN='\033[38;2;217;199;107m'     # #d9c76b
-C_ERROR='\033[38;2;225;111;115m'    # #e16f73
-C_RST='\033[0m'
-
-die()  { echo -e "${C_ERROR}error:${C_RST} ${C_TEXT}$*${C_RST}" >&2; exit 1; }
-info() { echo -e "${C_MUTED}  ::${C_RST}  ${C_TEXT}$*${C_RST}"; }
-ok()   { echo -e "${C_ACCENT}  ok${C_RST}  ${C_TEXT}$*${C_RST}"; }
-warn() { echo -e "${C_WARN}warn:${C_RST}  ${C_TEXT}$*${C_RST}"; }
-
-# ── Defaults ─────────────────────────────────────────────────────────────────
-THEME_NAME="leenium"
-THEME_SOURCE="$SCRIPT_DIR/theme"
-DEST_DIR="/usr/share/plymouth/themes/$THEME_NAME"
-DRY_RUN=false
-
-# ── Usage ─────────────────────────────────────────────────────────────────────
-usage() {
-  cat <<EOF
-Usage: sudo $0 [--dry-run] [--dest-dir <path>] [--help]
-
-  --dry-run          Print what would be done without modifying the system.
-  --dest-dir <path>  Install the theme to <path> instead of the default
-                     $DEST_DIR
-  --help             Show this message.
-EOF
-  exit 0
+die() { echo "Leenium: $*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+run() {
+  if (( dry )); then
+    printf '[dry-run] %q ' "$1"
+    if (( $# > 1 )); then printf '%q ' "${@:2}"; fi
+    printf '\n'
+  else
+    "$@"
+  fi
 }
 
-for arg in "$@"; do
-  case "$arg" in
-    --dry-run) DRY_RUN=true ;;
-    --dest-dir) die "Missing value for --dest-dir (use: --dest-dir <path>)" ;;
-    --dest-dir=*) DEST_DIR="${arg#--dest-dir=}" ;;
-    --help|-h) usage ;;
-    *) die "Unknown argument: $arg" ;;
-  esac
-done
+download() (
+  { have curl && have tar; } || die "Install curl and tar first."
+  tmp=$(mktemp -d)
+  trap 'rm -rf -- "$tmp"' EXIT
+  echo "Downloading Leenium from GitHub..."
+  curl -fsSL --retry 3 --proto '=https' \
+    https://codeload.github.com/drunkleen/leenium.polymouth/tar.gz/refs/heads/master \
+    -o "$tmp/source.tar.gz"
+  mkdir "$tmp/src"
+  tar -xzf "$tmp/source.tar.gz" --strip-components=1 -C "$tmp/src"
+  [[ -f $tmp/src/omarchy/LeeniumSpinner.qml ]] || die "Incomplete or outdated archive."
+  bash "$tmp/src/install.sh" "$@"
+)
 
-$DRY_RUN && warn "Dry-run mode — no changes will be written."
-
-# ── Preflight checks ──────────────────────────────────────────────────────────
-[[ $EUID -eq 0 ]] || die "Run with sudo or as root"
-[[ -d $THEME_SOURCE ]] || die "Theme source not found: $THEME_SOURCE"
-[[ -f $THEME_SOURCE/$THEME_NAME.plymouth ]] || die "Missing theme descriptor: $THEME_SOURCE/$THEME_NAME.plymouth"
-
-command -v plymouth      &>/dev/null || die "'plymouth' not found — is plymouth installed?"
-command -v plymouthd     &>/dev/null || die "'plymouthd' not found — is plymouth installed?"
-command -v plymouth-set-default-theme &>/dev/null || die "'plymouth-set-default-theme' not found"
-
-# ── Distro / initramfs detection ──────────────────────────────────────────────
-# Prefer the tool actually on PATH, fall back to the distro family.
-DISTRO_ID="unknown"
-if [[ -r /etc/os-release ]]; then
-  DISTRO_ID=$(. /etc/os-release; echo "${ID:-unknown}")
-fi
-
-rebuild_cmd=""
-rebuild_hint=""
-
-if command -v update-initramfs &>/dev/null; then
-  rebuild_cmd="update-initramfs -u"                    # Debian / Ubuntu
-elif command -v mkinitcpio &>/dev/null; then
-  rebuild_cmd="mkinitcpio -P"                          # Arch
-elif command -v dracut &>/dev/null; then
-  rebuild_cmd="dracut -f"                              # Fedora / RHEL
-elif command -v mkinitrd &>/dev/null; then
-  rebuild_cmd="mkinitrd"                               # openSUSE
-else
-  case "$DISTRO_ID" in
-    debian|ubuntu) rebuild_hint="update-initramfs -u" ;;
-    arch|manjaro|endeavouros) rebuild_hint="mkinitcpio -P" ;;
-    fedora|rhel|centos) rebuild_hint="dracut -f" ;;
-    opensuse*) rebuild_hint="mkinitrd" ;;
-  esac
-  warn "No supported initramfs tool detected — regenerate your initramfs manually (e.g. $rebuild_hint)."
-fi
-
-if [[ -z $rebuild_cmd && -z $rebuild_hint ]]; then
-  warn "Could not determine the initramfs rebuild command — regenerate it manually."
-fi
-
-info "Detected distro: ${DISTRO_ID}"
-[[ -n $rebuild_cmd ]] && info "Initramfs rebuild: $rebuild_cmd"
-
-# ── 1. Deploy theme payload → $DEST_DIR ───────────────────────────────────────
-info "Installing theme to ${C_ACCENT}$DEST_DIR${C_RST}"
-
-if $DRY_RUN; then
-  info "[dry-run] mkdir -p $DEST_DIR"
-  info "[dry-run] cp $THEME_SOURCE/* → $DEST_DIR/"
-else
-  mkdir -p "$DEST_DIR"
-  cp "$THEME_SOURCE"/"$THEME_NAME.plymouth" "$THEME_SOURCE"/"$THEME_NAME.script" "$THEME_SOURCE"/*.png "$DEST_DIR/"
-fi
-
-# Substitute the install path into the descriptor (required by the script module).
-if $DRY_RUN; then
-  info "[dry-run] write ImageDir/ScriptFile = $DEST_DIR into $DEST_DIR/$THEME_NAME.plymouth"
-else
-  sed -i \
-    -e "s|@THEME_DIR@|$DEST_DIR|g" \
-    "$DEST_DIR/$THEME_NAME.plymouth"
-fi
-ok "$DEST_DIR/$THEME_NAME.plymouth"
-
-# ── 2. Set as the default theme ───────────────────────────────────────────────
-if $DRY_RUN; then
-  info "[dry-run] plymouth-set-default-theme $THEME_NAME"
-else
-  plymouth-set-default-theme "$THEME_NAME"
-  ok "default theme set to $THEME_NAME"
-fi
-
-# ── 3. Regenerate initramfs ───────────────────────────────────────────────────
-if [[ -n $rebuild_cmd ]]; then
-  if $DRY_RUN; then
-    info "[dry-run] $rebuild_cmd"
+install_plymouth() {
+  local file descriptor=$dest/leenium.plymouth
+  local -a rebuild
+  for file in leenium.plymouth leenium.script unlock.png spinner.png lock.png entry.png bullet.png; do
+    [[ -s theme/$file ]] || die "Missing theme/$file"
+  done
+  { have plymouth && have plymouthd; } || die "Install and enable Plymouth before installing this theme."
+  compgen -G '/usr/lib*/plymouth/script.so' >/dev/null ||
+    compgen -G '/usr/lib/*/plymouth/script.so' >/dev/null ||
+    die "Plymouth's script plugin is missing. On Ubuntu/Debian install plymouth-themes."
+  if have update-initramfs; then
+    rebuild=(update-initramfs -u -k all)
+  elif have mkinitcpio; then
+    rebuild=(mkinitcpio -P)
+  elif have dracut; then
+    rebuild=(dracut --regenerate-all --force)
+  elif have mkinitrd; then
+    rebuild=(mkinitrd)
   else
-    info "Running $rebuild_cmd..."
-    eval "$rebuild_cmd"
+    die "No supported initramfs builder found."
   fi
-elif [[ -n $rebuild_hint ]]; then
-  warn "Skipped initramfs rebuild — run: $rebuild_hint"
-fi
 
-echo -e "\n${C_BRIGHT}Leenium Plymouth theme installed. Reboot to see it.${C_RST}"
+  local alternatives=0
+  if have update-alternatives && { update-alternatives --query default.plymouth >/dev/null 2>&1 ||
+      ! have plymouth-set-default-theme; }; then
+    alternatives=1
+  elif ! have plymouth-set-default-theme; then
+    die "No supported Plymouth theme selector found."
+  elif [[ $dest != /usr/share/plymouth/themes/leenium ]]; then
+    die "plymouth-set-default-theme requires the standard Leenium directory."
+  fi
+
+  echo "Installing classic Plymouth theme in $dest"
+  run install -d -m755 "$dest"
+  run install -m644 theme/*.png theme/leenium.script "$dest/"
+  if (( dry )); then
+    echo "[dry-run] Generate $descriptor"
+  else
+    sed "s|@THEME_DIR@|$dest|g" theme/leenium.plymouth > "$descriptor"
+    chmod 644 "$descriptor"
+  fi
+  if (( alternatives )); then
+    run update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "$descriptor" 100
+    run update-alternatives --set default.plymouth "$descriptor"
+  else
+    run plymouth-set-default-theme leenium
+  fi
+  run "${rebuild[@]}"
+}
+
+main() {
+  local dry=0 dest=/usr/share/plymouth/themes/leenium hooks script=${BASH_SOURCE[0]:-}
+  local -a args=("$@")
+  while (( $# )); do
+    case $1 in
+      --dry-run) dry=1 ;;
+      --dest-dir) shift; dest=${1:-} ;;
+      --dest-dir=*) dest=${1#*=} ;;
+      -h|--help) echo "Usage: install.sh [--dry-run] [--dest-dir /path/to/leenium]"; return ;;
+      *) die "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  [[ $dest =~ ^/[a-zA-Z0-9_./+-]+/leenium$ ]] || die "Expected an absolute theme path ending in /leenium."
+  if [[ -z $script || ! -f $script ]]; then
+    download "${args[@]}"
+    return
+  fi
+  cd "$(dirname -- "$script")"
+  if (( !dry && EUID != 0 )); then
+    have sudo || die "Install sudo or run as root."
+    exec sudo -- bash "$PWD/$(basename -- "$script")" "${args[@]}"
+  fi
+  PATH=$PATH:/usr/sbin:/sbin:/usr/share/omarchy/bin
+  if [[ -f /etc/initcpio/install/omarchy-splash ]]; then
+    hooks=$(bash -c 'source <(cat /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf); echo " ${HOOKS[*]} "')
+    if [[ $hooks == *" omarchy-splash "* ]]; then
+      [[ $dest == /usr/share/plymouth/themes/leenium ]] || die "--dest-dir applies only to classic Plymouth."
+      echo "Detected Omarchy QuickShell splash."
+      if (( dry )); then bash ./install-omarchy.sh --dry-run; else bash ./install-omarchy.sh; fi
+      return
+    fi
+  fi
+  install_plymouth
+  if (( !dry )); then echo "Leenium installed. Reboot to see the splash."; fi
+}
+
+main "$@"

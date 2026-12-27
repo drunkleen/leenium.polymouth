@@ -1,0 +1,51 @@
+#!/bin/bash
+# Customize only the copy assembled by the preceding omarchy-splash hook.
+build() {
+  local ui="${BUILDROOT:?}/usr/lib/omarchy-splash/ui"
+  local assets=/etc/initcpio/leenium
+  leenium_render "$ui" "$assets"
+}
+
+leenium_render() {
+  local ui=$1 assets=$2
+  if ! awk '
+    /^  Logo \{$/ { logo++; skip=1; next }
+    /^  Rectangle \{$/ { candidate=1; next }
+    candidate {
+      candidate=0
+      if ($0 == "    visible: window.shell.phase === \"progress\"") {
+        spinner++; skip=2; next
+      }
+      print "  Rectangle {"
+    }
+    skip && /^  }$/ {
+      if (skip == 1) {
+        print "  Image {"
+        print "    id: logo"
+        print "    anchors.centerIn: parent"
+        print "    width: Math.min(810, parent.width - 80)"
+        print "    height: width * 19 / 81"
+        print "    source: \"leenium.png\""
+        print "    fillMode: Image.PreserveAspectFit"
+      } else {
+        print "  LeeniumSpinner {"
+        print "    visible: window.shell.phase === \"progress\""
+        print "    anchors.centerIn: field"
+        print "    tint: window.colors.foreground"
+      }
+      skip=0
+    }
+    !skip { print }
+    END { if (logo != 1 || spinner != 1 || skip || candidate) exit 1 }
+  ' "$ui/Splash.qml" > "$ui/Splash.qml.new"; then
+    rm -f "$ui/Splash.qml.new"
+    warning "Unrecognized Omarchy splash, keeping stock UI"
+    return 0
+  fi
+  install -m644 "$assets/leenium.png" "$assets/LeeniumSpinner.qml" "$ui/" &&
+    mv "$ui/Splash.qml.new" "$ui/Splash.qml"
+}
+
+help() {
+  echo "Apply Leenium artwork to the Omarchy boot splash."
+}

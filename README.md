@@ -6,7 +6,7 @@
 
 Hosted under `github.com/drunkleen/leenium.polymouth`.
 
-<img src="./assets/preview.png" width="95%" alt="Leenium Plymouth preview" />
+<img src="./assets/preview.png" width="95%" alt="Classic Plymouth preview" />
 
 </div>
 
@@ -14,13 +14,56 @@ Hosted under `github.com/drunkleen/leenium.polymouth`.
 
 ## What It Does
 
-- Deploys the full LEENIUM splash to `/usr/share/plymouth/themes/leenium/`
-  (script-module theme: logo, LUKS password entry with lock + bullets, and the
-  "Arc Pulse" activity spinner — no fake progress bar).
-- Sets it as the Plymouth default theme.
-- Regenerates the initramfs so the splash is available before the rootfs mounts.
+On Omarchy with `omarchy-splash`, the boot image uses the installed QuickShell
+unlock screen with the Leenium logo and a rotating, round-ended arc. Click the
+eye or press Tab to reveal the password. Shift+Tab switches keyboard layouts
+when several are configured. The desktop login screen stays unchanged.
+
+Classic Plymouth (pictured above) uses the same spinner design and its own
+masked keyboard prompt. It cannot provide the QuickShell mouse or reveal controls.
 
 ---
+
+## Install
+
+Run this from a terminal. The installer downloads the project, detects the active splash system and requests sudo to install the theme and rebuild the boot images.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/drunkleen/leenium.polymouth/master/install.sh | bash
+```
+
+Preview the installation without sudo or system changes.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/drunkleen/leenium.polymouth/master/install.sh | bash -s -- --dry-run
+```
+
+The one-liner tracks the current master branch and requires Bash, curl, tar and gzip. To inspect the code first or install from a local checkout, use the same installer offline.
+
+```bash
+git clone https://github.com/drunkleen/leenium.polymouth.git
+cd leenium.polymouth
+./install.sh --dry-run
+./install.sh
+```
+
+| System | Installation path |
+|---|---|
+| Omarchy with `omarchy-splash` | QuickShell boot UI and Omarchy boot image rebuild |
+| Arch and derivatives | Plymouth with mkinitcpio |
+| Debian and Ubuntu | Plymouth with update-initramfs and support for default.plymouth alternatives |
+| Fedora and RHEL | Plymouth with dracut |
+| Other Linux systems | Detected supported tools, including mkinitrd |
+
+Classic Plymouth requires an enabled boot splash and the Plymouth script plugin.
+The installer leaves packages, kernel arguments and bootloader settings alone.
+Systems with a read-only system partition or a custom boot pipeline may require manual integration.
+
+On Omarchy the installer adds a mkinitcpio hook after `omarchy-splash`.
+It edits only the boot image copy of Splash.qml. If a later rebuild encounters
+an unrecognized layout, the hook warns and keeps the stock UI.
+
+Restore the stock QuickShell boot screen from a checkout with `sudo ./install-omarchy.sh --uninstall`.
 
 ## Color Palette
 
@@ -52,57 +95,15 @@ Hosted under `github.com/drunkleen/leenium.polymouth`.
 
 ---
 
-## Requirements
-
-- Plymouth installed and enabled for your boot system. It is **not** auto-installed; the installer prints the exact package command for your distro if it is missing.
-- The theme uses the `script` module (standard on all mainstream distros).
-- `Cantarell` is preferred for on-screen text; without it the font falls back to the Plymouth default.
-
----
-
-## Install
-
-### Generic Linux (Arch, Debian/Ubuntu, Fedora/RHEL, openSUSE, ...)
+## Uninstall classic Plymouth
 
 ```bash
-git clone https://github.com/drunkleen/leenium.polymouth.git
-cd leenium.polymouth
-sudo ./install.sh
-```
-
-Dry run:
-
-```bash
-sudo ./install.sh --dry-run
-```
-
-The installer detects your distro and initramfs tooling automatically (`update-initramfs -u` on Debian/Ubuntu, `mkinitcpio -P` on Arch, `dracut -f` on Fedora/RHEL, `mkinitrd` on openSUSE).
-
-### Omarchy
-
-```bash
-git clone https://github.com/drunkleen/leenium.polymouth.git
-cd leenium.polymouth
-sudo ./install-omarchy.sh
-```
-
-Dry run:
-
-```bash
-sudo ./install-omarchy.sh --dry-run
-```
-
-The Omarchy installer rebuilds the initramfs the same way `omarchy plymouth set` does (`limine-mkinitcpio` when present, else `mkinitcpio -P`).
-
-> Note: a later `omarchy plymouth set-by-theme <theme>` switches the default back to the stock recolored Omarchy splash. Re-run `install-omarchy.sh` to restore the full LEENIUM theme.
-
----
-
-## Uninstall
-
-```bash
-# Restore a stock theme first (e.g. spinner, bgrt, or omarchy on Omarchy)
-sudo plymouth-set-default-theme spinner
+# Restore an installed stock theme before removing Leenium.
+if update-alternatives --query default.plymouth >/dev/null 2>&1; then
+  sudo update-alternatives --remove default.plymouth /usr/share/plymouth/themes/leenium/leenium.plymouth
+else
+  sudo plymouth-set-default-theme spinner
+fi
 # Remove the theme directory
 sudo rm -rf /usr/share/plymouth/themes/leenium
 # Regenerate your initramfs
@@ -116,7 +117,7 @@ sudo rm -rf /usr/share/plymouth/themes/leenium
 
 ## Development
 
-- `theme/` — the portable theme payload (descriptor, script, PNGs) shared by both installers.
+- `theme/` — the portable theme payload (descriptor, script, PNGs) for classic Plymouth. The Omarchy hook reuses its logo.
 - `preview.sh` — renders `assets/preview.png` (requires ImageMagick):
 
 ```bash

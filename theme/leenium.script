@@ -1,16 +1,4 @@
-# LEENIUM Plymouth Theme Script
-#
-# After the LUKS password clears, a minimal LEENIUM "Arc Pulse" spinner is
-# shown: two short asymmetric arcs (primary + secondary) rotate smoothly while a
-# faint trail arc counter-rotates behind them. The motion conveys activity only
-# - never a completion percentage. Plymouth's time-based BootProgress model
-# assumes a ~60 s boot and therefore carries no honest determinate signal on a
-# fast boot, so no determinate/fake progress is used.
-#
-# The arcs are composed of small elongated tick sprites positioned along a ring
-# with Math.Cos/Math.Sin; sprites are created once and only moved per refresh
-# (no per-frame image allocation, no Image._Rotate).
-
+# LEENIUM Plymouth theme
 Window.SetBackgroundTopColor(0.043, 0.067, 0.075);
 Window.SetBackgroundBottomColor(0.043, 0.067, 0.075);
 
@@ -25,97 +13,37 @@ logo.sprite.SetX(Window.GetWidth() / 2 - logo.width / 2);
 logo.sprite.SetY(Window.GetHeight() / 2 - logo.height / 2);
 logo.sprite.SetOpacity(1);
 
-#----------------------------------------- Arc Pulse Spinner --------------------------------
-# Arc ticks: 10x3 px elongated segments, rounded caps, top-left anchored. The
-# spinner is centred where the old loading track used to sit (vertically centred
-# on the password entry), preserving the overall LEENIUM layout.
-
-global.pi = 3.141592653589793;
-global.deg = global.pi / 180.0;
-
+# Cache one revolution so refresh only switches frames.
+global.password_shown = 0;
 global.spinner.active = 0;
 global.spinner.frame = 0;
-global.spinner.period_frames = 70;        # 1.4 s primary/secondary revolution @ 50 FPS
-global.spinner.trail_period_frames = 100; # 2.0 s faint trail counter-revolution
-global.spinner.radius = 14.0;
-global.spinner.tick_w = 10.0;
-global.spinner.tick_h = 3.0;
-global.spinner.cx = 0.0;
-global.spinner.cy = 0.0;
-
-# group: 0 = primary arc, 1 = secondary arc, 2 = faint trail.
-global.spinner.group = [ 0, 0, 0, 0,  1, 1, 1,  2, 2 ];
-# Per-tick angular offset (deg) within its arc, spread so adjacent ticks
-# overlap into a continuous-looking arc band.
-global.spinner.tick_deg = [
-  -37.5, -12.5, 12.5, 37.5,
-  -20.0, 0.0, 20.0,
-  -9.0, 9.0
-];
-# Fixed per-tick opacity: arc ends slightly softer, trail uniformly faint.
-global.spinner.tick_opacity = [
-  0.70, 1.0, 1.0, 0.70,
-  0.70, 1.0, 0.70,
-  0.33, 0.33
-];
-global.spinner.tick_sprites = [];
-global.spinner.image_primary = Image("arc_tick_primary.png");
-global.spinner.image_secondary = Image("arc_tick_secondary.png");
+global.spinner.frames = [];
 
 fun spinner_init() {
-  global.spinner.cx = Window.GetWidth() / 2;
-  global.spinner.cy = entry.y + entry.image.GetHeight() / 2;
+  base = Image("spinner.png");
+  for (i = 0; i < 50; i++)
+    global.spinner.frames[i] = base.Rotate(i * 6.28318530718 / 50);
 
-  for (index = 0; index < 9; index++) {
-    img = global.spinner.image_secondary;
-    if (global.spinner.group[index] == 0)
-      img = global.spinner.image_primary;
-
-    sprite = Sprite(img);
-    sprite.SetPosition(0, 0, 1000);
-    sprite.SetOpacity(0);
-    global.spinner.tick_sprites[index] = sprite;
-  }
-}
-
-fun spinner_update() {
-  global.spinner.frame++;
-  primary = (global.spinner.frame % global.spinner.period_frames) / global.spinner.period_frames * 360.0;
-  trail = (global.spinner.frame % global.spinner.trail_period_frames) / global.spinner.trail_period_frames * 360.0;
-
-  for (index = 0; index < 9; index++) {
-    group = global.spinner.group[index];
-
-    if (group == 2)
-      angle_deg = (60.0 - trail + global.spinner.tick_deg[index]) * global.deg;
-    else if (group == 1)
-      angle_deg = (primary + 150.0 + global.spinner.tick_deg[index]) * global.deg;
-    else
-      angle_deg = (primary + global.spinner.tick_deg[index]) * global.deg;
-
-    x = global.spinner.cx + Math.Cos(angle_deg) * global.spinner.radius - global.spinner.tick_w / 2;
-    y = global.spinner.cy + Math.Sin(angle_deg) * global.spinner.radius - global.spinner.tick_h / 2;
-    global.spinner.tick_sprites[index].SetX(x);
-    global.spinner.tick_sprites[index].SetY(y);
-  }
+  global.spinner.sprite = Sprite(global.spinner.frames[0]);
+  global.spinner.sprite.SetPosition(entry.x + (entry.image.GetWidth() - base.GetWidth()) / 2,
+                                    entry.y + (entry.image.GetHeight() - base.GetHeight()) / 2, 1000);
+  global.spinner.sprite.SetOpacity(0);
 }
 
 fun show_spinner() {
-  global.spinner.frame = 0;
   global.spinner.active = 1;
-  for (index = 0; index < 9; index++)
-    global.spinner.tick_sprites[index].SetOpacity(global.spinner.tick_opacity[index]);
+  global.spinner.sprite.SetOpacity(1);
 }
 
 fun hide_spinner() {
   global.spinner.active = 0;
-  for (index = 0; index < 9; index++)
-    global.spinner.tick_sprites[index].SetOpacity(0);
+  global.spinner.sprite.SetOpacity(0);
 }
 
 fun refresh_callback() {
-  if (global.spinner.active == 1) {
-    spinner_update();
+  if (global.spinner.active) {
+    global.spinner.frame = (global.spinner.frame + 1) % 50;
+    global.spinner.sprite.SetImage(global.spinner.frames[global.spinner.frame]);
   }
 }
 
@@ -170,7 +98,7 @@ fun display_normal_callback() {
   # Get current mode
   mode = Plymouth.GetMode();
 
-  # After LUKS, show the Arc Pulse spinner for boot and resume modes
+  # After LUKS, show the spinner for boot and resume modes
   if ((mode == "boot" || mode == "resume") && global.password_shown == 1) {
     show_spinner();
   }
@@ -212,7 +140,7 @@ fun display_password_callback(prompt, bullets) {
 Plymouth.SetDisplayNormalFunction(display_normal_callback);
 Plymouth.SetDisplayPasswordFunction(display_password_callback);
 
-# Build the spinner sprites (after entry geometry is known).
+# Build the spinner frames (after entry geometry is known).
 spinner_init();
 
 #----------------------------------------- Message --------------------------------

@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Renders a static LEENIUM Plymouth splash mock (1920x1080) for the README.
-# Mirrors the live theme geometry: logo centred, password entry + lock + bullets,
-# and the "Arc Pulse" arc ticks on the ring behind the entry.
 #
 # Requires: ImageMagick (magick)
 #
@@ -22,8 +20,6 @@ logo="$THEME_DIR/unlock.png"
 entry="$THEME_DIR/entry.png"
 lock="$THEME_DIR/lock.png"
 bullet="$THEME_DIR/bullet.png"
-tick_p="$THEME_DIR/arc_tick_primary.png"
-tick_s="$THEME_DIR/arc_tick_secondary.png"
 
 entry_w=$(magick identify -format '%w' "$entry")
 entry_h=$(magick identify -format '%h' "$entry")
@@ -46,27 +42,6 @@ lock_y=$(( entry_y + entry_h/2 - lock_h/2 ))
 cx=$(( W / 2 ))
 cy=$(( entry_y + entry_h/2 ))
 
-# Arc Pulse ticks: angle(deg), image
-ticks=(
-  "-37.5 $tick_p"
-  "-12.5 $tick_p"
-  "12.5  $tick_p"
-  "37.5  $tick_p"
-  "112.5 $tick_s"
-  "150.0 $tick_s"
-  "187.5 $tick_s"
-  "51.0  $tick_s"
-  "69.0  $tick_s"
-)
-
-tick_args=()
-for spec in "${ticks[@]}"; do
-  read -r ang img <<< "$spec"
-  xy=$(awk -v a="$ang" -v r=14 -v cx="$cx" -v cy="$cy" -v tw=10 -v th=3 \
-    'BEGIN { pi=3.141592653589793; x=cx+cos(a*pi/180)*r-tw/2; y=cy+sin(a*pi/180)*r-th/2; printf "%d %d", x, y }')
-  read -r tx ty <<< "$xy"
-  tick_args+=("(" "$img" ")" "-geometry" "+${tx}+${ty}" "-composite")
-done
 
 bullet_args=()
 for i in 0 1 2 3; do
@@ -79,7 +54,6 @@ magick -size ${W}x${H} "xc:$BG" \
   "(" "$logo" "-resize" "${logo_w}x${logo_h}" ")" -geometry "+${logo_x}+${logo_y}" -composite \
   "$entry" -geometry "+${entry_x}+${entry_y}" -composite \
   "(" "$lock" "-resize" "${lock_w}x${lock_h}" ")" -geometry "+${lock_x}+${lock_y}" -composite \
-  "${tick_args[@]}" \
   "${bullet_args[@]}" \
   "$OUT"
 
