@@ -9,6 +9,22 @@ build() {
 leenium_render() {
   local ui=$1 assets=$2
   if ! awk '
+    $0 == "  readonly property var colors: shell.colors" {
+      palette++
+      print "  readonly property QtObject colors: QtObject {"
+      print "    readonly property color background: \"#0B1113\""
+      print "    readonly property color foreground: \"#D8E3E0\""
+      print "    readonly property color accent: \"#33B8A8\""
+      print "    readonly property color error: \"#E16F73\""
+      print "  }"
+      next
+    }
+    /window.password.failed/ { sub(/window.colors.foreground/, "window.colors.accent") }
+    /radius: 3.5/ { dots=1 }
+    dots && /color: window.colors.foreground/ {
+      sub(/window.colors.foreground/, "window.colors.accent")
+      dots=0
+    }
     /^  Logo \{$/ { logo++; skip=1; next }
     /^  Rectangle \{$/ { candidate=1; next }
     candidate {
@@ -23,7 +39,7 @@ leenium_render() {
         print "  Image {"
         print "    id: logo"
         print "    anchors.centerIn: parent"
-        print "    width: Math.min(810, parent.width - 80)"
+        print "    width: Math.min(810, parent.width - 80) / 2"
         print "    height: width * 19 / 81"
         print "    source: \"leenium.png\""
         print "    fillMode: Image.PreserveAspectFit"
@@ -31,12 +47,12 @@ leenium_render() {
         print "  LeeniumSpinner {"
         print "    visible: window.shell.phase === \"progress\""
         print "    anchors.centerIn: field"
-        print "    tint: window.colors.foreground"
+        print "    tint: window.colors.accent"
       }
       skip=0
     }
     !skip { print }
-    END { if (logo != 1 || spinner != 1 || skip || candidate) exit 1 }
+    END { if (palette != 1 || logo != 1 || spinner != 1 || skip || candidate) exit 1 }
   ' "$ui/Splash.qml" > "$ui/Splash.qml.new"; then
     rm -f "$ui/Splash.qml.new"
     warning "Unrecognized Omarchy splash, keeping stock UI"

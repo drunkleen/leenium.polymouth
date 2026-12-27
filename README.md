@@ -15,7 +15,9 @@ Hosted under `github.com/drunkleen/leenium.polymouth`.
 ## What It Does
 
 On Omarchy with `omarchy-splash`, the boot image uses the installed QuickShell
-unlock screen with the Leenium logo and a rotating, round-ended arc. Click the
+unlock screen with a centered logo up to 405 px wide and a rotating, round-ended arc.
+The boot splash uses the [Leenium palette](https://leenium.drunkleen.com/palette.html)
+independently of the desktop theme. Click the
 eye or press Tab to reveal the password. Shift+Tab switches keyboard layouts
 when several are configured. The desktop login screen stays unchanged.
 

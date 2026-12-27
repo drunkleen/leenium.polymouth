@@ -2,10 +2,10 @@
 Window.SetBackgroundTopColor(0.043, 0.067, 0.075);
 Window.SetBackgroundBottomColor(0.043, 0.067, 0.075);
 
-# Minimal LEENIUM wordmark: width matches the password entry box, aspect preserved.
+# Minimal LEENIUM wordmark: width is half the password entry box, aspect preserved.
 logo.image = Image("unlock.png");
 entry.image = Image("entry.png");
-logo.width = entry.image.GetWidth();
+logo.width = entry.image.GetWidth() / 2;
 logo.height = Math.Int(logo.image.GetHeight() * logo.width / logo.image.GetWidth());
 logo.scaled = logo.image.Scale(logo.width, logo.height);
 logo.sprite = Sprite(logo.scaled);

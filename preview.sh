@@ -24,10 +24,10 @@ bullet="$THEME_DIR/bullet.png"
 entry_w=$(magick identify -format '%w' "$entry")
 entry_h=$(magick identify -format '%h' "$entry")
 
-# Match the theme script: logo width equals the password entry width, aspect preserved.
+# Match the theme script: logo width is half the password entry width, aspect preserved.
 logo_orig_w=$(magick identify -format '%w' "$logo")
 logo_orig_h=$(magick identify -format '%h' "$logo")
-logo_w=$entry_w
+logo_w=$((entry_w / 2))
 logo_h=$(( logo_orig_h * logo_w / logo_orig_w ))
 
 logo_x=$(( (W - logo_w) / 2 ))
